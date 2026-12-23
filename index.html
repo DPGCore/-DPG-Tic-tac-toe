@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPG Tic Tac Toe</title>
+
+<style>
+  :root { --red:#ff1f44; --orange:#ff7a00; --yellow:#ffe600; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body {
+    min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:16px; color:#fff; text-align:center;
+    font-family:"Trebuchet MS", "Segoe UI", sans-serif;
+    background:radial-gradient(circle at top, #3a0008, #0a0000 55%, #000);
+  }
+  h1 {
+    font-size:clamp(20px, 6.2vw, 46px); letter-spacing:1px; white-space:nowrap; margin-bottom:18px; color:var(--yellow);
+    text-shadow:0 0 6px var(--yellow), 0 0 16px var(--orange), 0 0 32px var(--red);
+    animation:flicker 3s infinite;
+  }
+  @keyframes flicker { 0%,100%,93%,97% {opacity:1} 95% {opacity:.6} }
+  .screen { width:min(94vw, 420px); }
+  .hidden { display:none !important; }
+  .label { margin:14px 0 8px; color:var(--orange); font-weight:bold; text-transform:uppercase; font-size:13px; letter-spacing:2px; }
+  .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  button {
+    font:inherit; font-weight:bold; cursor:pointer; color:#fff; background:#140003;
+    border:2px solid var(--red); border-radius:10px; padding:10px 16px;
+    box-shadow:0 0 8px var(--red); transition:transform .1s, box-shadow .2s;
+  }
+  button:hover { transform:translateY(-2px); box-shadow:0 0 18px var(--orange); }
+  button.selected { background:linear-gradient(135deg, var(--red), var(--orange)); border-color:var(--yellow); box-shadow:0 0 18px var(--yellow); }
+  .big { width:100%; margin-top:20px; font-size:20px; padding:14px; }
+  input {
+    width:47%; font:inherit; text-align:center; color:var(--yellow); background:#140003;
+    border:2px solid var(--orange); border-radius:10px; padding:10px; outline:none;
+  }
+  input:focus { box-shadow:0 0 14px var(--yellow); }
+  #roundInfo { color:var(--orange); margin-bottom:8px; font-weight:bold; }
+  .scores { display:flex; gap:8px; margin-bottom:10px; }
+  .score { flex:1; border:2px solid #552; border-radius:10px; padding:8px 4px; background:#0d0000; overflow:hidden; }
+  .score b { display:block; font-size:26px; }
+  .score span { font-size:13px; overflow-wrap:anywhere; }
+  .score.active { border-color:var(--yellow); box-shadow:0 0 16px var(--yellow); }
+  #turn { min-height:24px; margin-bottom:10px; color:var(--yellow); }
+  #board { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-bottom:16px; }
+  .cell {
+    aspect-ratio:1; font-size:clamp(46px, 16vw, 80px); line-height:1; padding:0;
+    border-color:var(--orange); box-shadow:0 0 10px var(--orange) inset, 0 0 8px var(--red);
+  }
+  .cell.X { color:var(--red); text-shadow:0 0 8px var(--red), 0 0 24px var(--red); }
+  .cell.O { color:var(--yellow); text-shadow:0 0 8px var(--yellow), 0 0 24px var(--orange); }
+  .cell.win { background:#4a1d00; border-color:var(--yellow); animation:pulse .6s infinite alternate; }
+  @keyframes pulse { to { box-shadow:0 0 28px var(--yellow); transform:scale(1.04); } }
+  #overlay {
+    position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px; background:rgba(0,0,0,.92);
+  }
+  #emoji { font-size:110px; animation:wobble .5s infinite alternate; }
+  @keyframes wobble { from {transform:rotate(-14deg)} to {transform:rotate(14deg) scale(1.15)} }
+  #headline { font-size:clamp(24px, 7vw, 40px); margin:12px 0; color:var(--red); text-shadow:0 0 12px var(--red), 0 0 24px var(--orange); }
+  #joke { font-size:20px; max-width:440px; color:var(--yellow); }
+  #countdown { margin-top:22px; color:var(--orange); }
+  .confetti { position:fixed; top:-20px; font-size:24px; pointer-events:none; z-index:11; animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(720deg); } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } .confetti { display:none; } }
+  body { user-select:none; -webkit-user-select:none; }
+  .label, .score span { font-size:13px; }
+  @media (orientation:landscape) and (max-height:800px) {
+    body { height:100vh; min-height:0; overflow:hidden; padding:6px; }
+    h1 { font-size:clamp(20px, 6vh, 36px); margin-bottom:6px; }
+    #menu { width:min(96vw, 560px); }
+    #menu .label { margin:1.6vh 0 .8vh; }
+    #menu button, #menu input { padding:1vh 14px; }
+    #menu .big { margin-top:2vh; padding:1.4vh; }
+    #game { width:auto; display:grid; grid-template-columns:auto 320px; column-gap:24px; align-content:center; align-items:center; }
+    #board { grid-column:1; grid-row:1 / span 4; margin:0; gap:8px; width:min(80vh, 100vw - 370px); grid-template-rows:repeat(3, 1fr); }
+    #game > :not(#board) { grid-column:2; }
+    .cell { font-size:min(17vh, 12vw); min-width:0; min-height:0; }
+    #emoji { font-size:22vh; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🔥 DPG TIC TAC TOE 🔥</h1>
+
+<div id="menu" class="screen">
+  <div class="label">Game mode</div>
+  <div class="row" data-group="mode">
+    <button data-value="bot" class="selected">🤖 Play vs Bot</button>
+    <button data-value="pvp">👥 2 Players</button>
+  </div>
+
+  <div id="levelBox">
+    <div class="label">Bot level</div>
+    <div class="row" data-group="level">
+      <button data-value="easy">Easy</button>
+      <button data-value="medium" class="selected">Medium</button>
+      <button data-value="hard">Impossible</button>
+    </div>
+  </div>
+
+  <div class="label">Rounds</div>
+  <div class="row" data-group="rounds">
+    <button data-value="1" class="selected">1</button>
+    <button data-value="3">3</button>
+    <button data-value="4">4</button>
+    <button data-value="5">5</button>
+  </div>
+
+  <div class="label">Names</div>
+  <div class="row">
+    <input id="name1" maxlength="12" placeholder="Player 1">
+    <input id="name2" maxlength="12" placeholder="Player 2" class="hidden">
+  </div>
+
+  <button id="start" class="big">▶ START GAME</button>
+</div>
+
+<div id="game" class="screen hidden">
+  <div id="roundInfo"></div>
+  <div class="scores">
+    <div class="score" id="boxX"><span id="labelX"></span><b id="scoreX"></b></div>
+    <div class="score"><span>Draws</span><b id="scoreD"></b></div>
+    <div class="score" id="boxO"><span id="labelO"></span><b id="scoreO"></b></div>
+  </div>
+  <div id="turn" aria-live="polite"></div>
+  <div id="board"></div>
+  <div class="row">
+    <button id="restart">🔄 Restart Match</button>
+    <button id="home">🏠 Menu</button>
+    <button id="mute">🔊 Sound</button>
+  </div>
+</div>
+
+<div id="overlay" class="hidden" role="alert">
+  <div id="emoji"></div>
+  <h2 id="headline"></h2>
+  <p id="joke"></p>
+  <p id="countdown"></p>
+  <div id="finalButtons" class="row hidden" style="margin-top:22px">
+    <button id="again">🔁 Play Again</button>
+    <button id="toMenu">🏠 Menu</button>
+  </div>
+</div>
+
+<script>
+document.addEventListener("contextmenu", e => e.preventDefault());
+const $ = id => document.getElementById(id);
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+// {L} = loser, {W} = winner
+const ROASTS = [
+  ["🤡", "{L} just got schooled! {W} will now accept tuition fees."],
+  ["🐔", "{L} played like a confused chicken. Bok bok!"],
+  ["🥔", "Scientists confirm: a potato would have blocked that, {L}."],
+  ["😭", "{L} is calling mummy. Mummy is supporting {W}."],
+  ["🧻", "{L} folded faster than tissue paper!"],
+  ["🐢", "{L}'s brain is still loading... 2% complete."],
+  ["🙈", "{L}, were you playing with your eyes closed?"],
+  ["🍳", "{L} got cooked. {W} is serving with extra masala!"],
+  ["🛌", "{W} won that half asleep. {L}, please try waking up."],
+  ["🚑", "Emergency! {L}'s ego needs an ambulance!"]
+];
+const DRAWS = [
+  ["🤝", "Nobody wins! Both of you go sit in the corner."],
+  ["🥱", "So boring even the board fell asleep."],
+  ["🧠", "Two big brains... or two empty ones?"],
+  ["🐌", "A draw! The snail watching this wants a refund."]
+];
+
+const settings = { mode:"bot", level:"medium", rounds:"1" };
+let names, board, turn, round, total, score, locked, timers = [], soundOn = true, audio;
+
+document.querySelectorAll("[data-group]").forEach(group => {
+  group.addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    group.querySelectorAll("button").forEach(b => b.classList.toggle("selected", b === btn));
+    settings[group.dataset.group] = btn.dataset.value;
+    const bot = settings.mode === "bot";
+    $("levelBox").classList.toggle("hidden", !bot);
+    $("name2").classList.toggle("hidden", bot);
+  });
+});
+
+function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+function beep(freq, duration = .12, delay = 0) {
+  if (!soundOn) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + delay;
+    osc.type = "square";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(.06, t);
+    gain.gain.exponentialRampToValueAtTime(.001, t + duration);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + duration);
+  } catch (e) {}
+}
+
+function startMatch() {
+  clearTimers();
+  const bot = settings.mode === "bot";
+  const first = $("name1").value.trim() || "Player 1";
+  const second = bot ? "Bot" : $("name2").value.trim() || "Player 2";
+  names = { X:first, O:second };
+  total = Number(settings.rounds);
+  round = 1;
+  score = { X:0, O:0, D:0 };
+  $("menu").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  startRound();
+}
+
+function startRound() {
+  $("overlay").classList.add("hidden");
+  board = Array(9).fill("");
+  turn = round % 2 ? "X" : "O";   // starting player alternates each round
+  locked = false;
+  document.querySelectorAll(".cell").forEach((c, i) => {
+    c.textContent = "";
+    c.className = "cell";
+    c.setAttribute("aria-label", "Square " + (i + 1) + ", empty");
+  });
+  render();
+  maybeBot();
+}
+
+function render() {
+  $("roundInfo").textContent = `ROUND ${round} of ${total}`;
+  $("labelX").textContent = `❌ ${names.X}`;
+  $("labelO").textContent = `⭕ ${names.O}`;
+  $("scoreX").textContent = score.X;
+  $("scoreO").textContent = score.O;
+  $("scoreD").textContent = score.D;
+  $("boxX").classList.toggle("active", turn === "X");
+  $("boxO").classList.toggle("active", turn === "O");
+  $("turn").textContent = isBotTurn() ? "🤖 Bot is thinking..." : `${names[turn]}'s turn (${turn})`;
+}
+
+function isBotTurn() { return settings.mode === "bot" && turn === "O"; }
+
+function maybeBot() {
+  if (!locked && isBotTurn()) later(() => play(botMove()), 600);
+}
+
+function winningLine(b) {
+  return LINES.find(([a, c, d]) => b[a] && b[a] === b[c] && b[a] === b[d]);
+}
+
+function play(i) {
+  if (locked || board[i]) return;
+  board[i] = turn;
+  const cell = $("board").children[i];
+  cell.textContent = turn === "X" ? "✕" : "◯";
+  cell.classList.add(turn);
+  cell.setAttribute("aria-label", "Square " + (i + 1) + ", " + turn);
+  beep(turn === "X" ? 520 : 360);
+
+  const line = winningLine(board);
+  if (line) {
+    line.forEach(n => $("board").children[n].classList.add("win"));
+    return endRound(turn);
+  }
+  if (board.every(Boolean)) return endRound(null);
+
+  turn = turn === "X" ? "O" : "X";
+  render();
+  maybeBot();
+}
+
+function endRound(winner) {
+  locked = true;
+  score[winner || "D"]++;
+  render();
+  $("turn").textContent = winner ? `🏆 ${names[winner]} wins the round!` : "It's a draw!";
+  if (winner) [523, 659, 784].forEach((f, i) => beep(f, .15, i * .12));
+  else beep(180, .4);
+  later(() => showRoast(winner), 900);   // short pause to see the winning line
+}
+
+function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+function showRoast(winner) {
+  const loser = winner === "X" ? "O" : "X";
+  const [emoji, text] = pick(winner ? ROASTS : DRAWS);
+  $("emoji").textContent = emoji;
+  $("headline").textContent = winner ? `${names[loser]} WAS DEFEATED!` : "IT'S A DRAW!";
+  $("joke").textContent = winner ? text.replaceAll("{L}", () => names[loser]).replaceAll("{W}", () => names[winner]) : text;
+  $("finalButtons").classList.add("hidden");
+  $("overlay").classList.remove("hidden");
+
+  let left = 5;
+  const last = round >= total;
+  const tick = () => {
+    if (left === 0) {
+      if (last) return showFinal();
+      round++;
+      return startRound();
+    }
+    $("countdown").textContent = `${last ? "Final result" : "Next round"} in ${left}...`;
+    left--;
+    later(tick, 1000);
+  };
+  tick();
+}
+
+function showFinal() {
+  const tie = score.X === score.O;
+  const winner = score.X > score.O ? "X" : "O";
+  const loser = winner === "X" ? "O" : "X";
+  $("emoji").textContent = tie ? "⚖️" : "👑";
+  $("headline").textContent = tie ? "MATCH TIED!" : `${names[winner]} IS THE CHAMPION!`;
+  $("joke").textContent = tie
+    ? `${score.X} - ${score.O}. All that effort for nothing. Rematch!`
+    : `${score[winner]} - ${score[loser]}. ${names[loser]}, go drink some water and think about your life choices. 😂`;
+  $("countdown").textContent = "";
+  $("finalButtons").classList.remove("hidden");
+  if (!tie) confetti();
+}
+
+function confetti() {
+  for (let i = 0; i < 50; i++) {
+    const p = document.createElement("div");
+    p.className = "confetti";
+    p.textContent = pick(["🔥", "⭐", "✨", "🎉", "💥"]);
+    p.style.left = Math.random() * 100 + "vw";
+    p.style.animationDuration = 2 + Math.random() * 2 + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 4200);
+  }
+}
+
+// ---------- Bot ----------
+function botMove() {
+  const free = board.map((v, i) => v ? null : i).filter(i => i !== null);
+  if (settings.level === "easy") return pick(free);
+
+  if (settings.level === "medium") {
+    // win if possible, else block, else random
+    for (const p of ["O", "X"]) {
+      for (const i of free) {
+        const copy = board.slice();
+        copy[i] = p;
+        if (winningLine(copy)) return i;
+      }
+    }
+    return pick(free);
+  }
+
+  let best = -Infinity, moves = [];
+  for (const i of free) {
+    board[i] = "O";
+    const s = minimax("X", 1);
+    board[i] = "";
+    if (s > best) { best = s; moves = [i]; }
+    else if (s === best) moves.push(i);
+  }
+  return pick(moves);
+}
+
+function minimax(player, depth) {
+  if (winningLine(board)) return player === "X" ? 10 - depth : depth - 10;
+  if (board.every(Boolean)) return 0;
+  const scores = [];
+  for (let i = 0; i < 9; i++) {
+    if (board[i]) continue;
+    board[i] = player;
+    scores.push(minimax(player === "O" ? "X" : "O", depth + 1));
+    board[i] = "";
+  }
+  return player === "O" ? Math.max(...scores) : Math.min(...scores);
+}
+
+// ---------- Controls ----------
+for (let i = 0; i < 9; i++) {
+  const c = document.createElement("button");
+  c.className = "cell";
+  c.addEventListener("click", () => { if (!isBotTurn()) play(i); });
+  $("board").appendChild(c);
+}
+
+function goMenu() {
+  clearTimers();
+  $("overlay").classList.add("hidden");
+  $("game").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+}
+
+$("start").onclick = startMatch;
+$("restart").onclick = startMatch;
+$("again").onclick = startMatch;
+$("home").onclick = goMenu;
+$("toMenu").onclick = goMenu;
+$("mute").onclick = () => {
+  soundOn = !soundOn;
+  $("mute").textContent = soundOn ? "🔊 Sound" : "🔇 Muted";
+};
+</script>
+</body>
+</html>
